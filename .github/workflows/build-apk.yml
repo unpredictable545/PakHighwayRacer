@@ -1,0 +1,35 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build APK (Unity 2022.3 · IL2CPP · ARM64)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          targetPlatform: Android
+          unityVersion: auto
+          buildName: PakHighwayRacer
+          buildsPath: build
+          androidExportType: androidPackage
+          buildMethod: CIBuild.BuildAndroid
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PakHighwayRacer-apk
+          path: build/Android/*.apk
+          if-no-files-found: error
+          retention-days: 30
