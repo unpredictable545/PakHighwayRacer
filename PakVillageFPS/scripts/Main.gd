@@ -5,6 +5,9 @@ extends Node3D
 const PLAYER_SCRIPT = preload("res://scripts/Player.gd")
 const ENEMY_SCRIPT = preload("res://scripts/Enemy.gd")
 const HUD_SCRIPT = preload("res://scripts/HUD.gd")
+const MAPLE_TREE = preload("res://assets/nature/MapleTree_1.gltf")
+const BUSH_SMALL = preload("res://assets/nature/Bush_Small.gltf")
+const GRASS_SMALL = preload("res://assets/nature/Grass_Small.gltf")
 
 var player
 var hud
@@ -128,6 +131,34 @@ func _build_village() -> void:
 	_add_box(Vector3(3.5, 0.5, -18), Vector3(1.6, 1.0, 1.6), Color(0.45, 0.34, 0.22), true)
 	_add_box(Vector3(-2.5, 0.75, -30), Vector3(3.0, 1.5, 1.0), Color(0.6, 0.5, 0.36), true)
 	_add_box(Vector3(2.8, 0.5, -38), Vector3(1.4, 1.0, 1.4), Color(0.45, 0.34, 0.22), true)
+
+	_build_nature()
+
+
+func _build_nature() -> void:
+	# CC0 trees / bushes / grass — temporary vegetation until realistic assets.
+	for i in range(6):
+		var z := 2.0 - float(i) * 8.0
+		_add_nature(MAPLE_TREE, Vector3(-12.5, 0.0, z), 0.85)
+		_add_nature(MAPLE_TREE, Vector3(12.5, 0.0, z - 3.0), 0.85)
+	for i in range(16):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := side * rng.randf_range(4.7, 6.0)
+		var z := rng.randf_range(-44.0, 3.0)
+		_add_nature(BUSH_SMALL, Vector3(x, 0.55, z), rng.randf_range(0.7, 1.1))
+	for i in range(30):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := side * rng.randf_range(4.4, 6.2)
+		var z := rng.randf_range(-45.0, 4.0)
+		_add_nature(GRASS_SMALL, Vector3(x, 0.02, z), rng.randf_range(0.8, 1.3))
+
+
+func _add_nature(scene, pos: Vector3, scale_value: float) -> void:
+	var node = scene.instantiate()
+	node.position = pos
+	node.scale = Vector3.ONE * scale_value
+	node.rotation.y = rng.randf_range(0.0, TAU)
+	add_child(node)
 
 
 func _add_house(pos: Vector3, size: Vector3, color: Color) -> void:

@@ -1,13 +1,16 @@
 extends CharacterBody3D
-# Enemy.gd — simple placeholder hostile. Walks to the player, attacks in melee.
-# Replace the capsule with your realistic model later; logic stays the same.
+# Enemy.gd — hostile soldier. Uses the CC0 animated Soldier.gltf placeholder;
+# the AI and damage logic stay the same when your realistic model arrives.
+
+const SOLDIER_SCENE = preload("res://assets/characters/Soldier.gltf")
 
 var player
 var health := 100
 var speed := 1.9
 var attack_cooldown := 0.0
-var body_mat: StandardMaterial3D
-var flash_time := 0.0
+var dead := false
+var anim = null
+var current_anim := ""
 
 
 func _ready() -> void:
@@ -19,32 +22,50 @@ func _ready() -> void:
 	col.position = Vector3(0, 0.875, 0)
 	add_child(col)
 
-	var body := MeshInstance3D.new()
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.4
-	mesh.height = 1.75
-	body.mesh = mesh
-	body.position = Vector3(0, 0.875, 0)
-	body_mat = StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.38, 0.27, 0.2)
-	body_mat.roughness = 0.9
-	body.material_override = body_mat
-	add_child(body)
+	var model = SOLDIER_SCENE.instantiate()
+	# glTF characters face +Z; Godot's look_at points -Z at the target.
+	model.rotation.y = PI
+	add_child(model)
 
-	# A small face marker so you can see which way it faces.
-	var face := MeshInstance3D.new()
-	var face_mesh := BoxMesh.new()
-	face_mesh.size = Vector3(0.26, 0.12, 0.08)
-	face.mesh = face_mesh
-	face.position = Vector3(0, 1.35, -0.36)
-	var face_mat := StandardMaterial3D.new()
-	face_mat.albedo_color = Color(0.85, 0.18, 0.14)
-	face.material_override = face_mat
-	add_child(face)
+	var found = model.find_children("*", "AnimationPlayer", true, false)
+	if found.size() > 0:
+		anim = found[0]
+		_play_anim(["Idle"], true)
+
+
+func _play_anim(names: Array, loop: bool) -> void:
+	if anim == null:
+		return
+	var target := ""
+	for n in names:
+		if anim.has_animation(n):
+			target = n
+			break
+	if target == "":
+		for a in anim.get_animation_list():
+			for n in names:
+				if String(a).to_lower().find(String(n).to_lower()) != -1:
+					target = String(a)
+					break
+			if target != "":
+				break
+	if target == "" or current_anim == target:
+		return
+	current_anim = target
+	anim.play(target)
+	if loop:
+		var animation = anim.get_animation(target)
+		if animation:
+			animation.loop_mode = Animation.LOOP_LINEAR
 
 
 func _physics_process(delta: float) -> void:
+	if dead:
+		return
 	if not is_instance_valid(player) or player.dead:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_play_anim(["Idle"], true)
 		return
 
 	attack_cooldown = max(0.0, attack_cooldown - delta)
@@ -60,9 +81,11 @@ func _physics_process(delta: float) -> void:
 		velocity.x = dir.x * speed
 		velocity.z = dir.z * speed
 		look_at(Vector3(player.global_position.x, global_position.y, player.global_position.z), Vector3.UP)
+		_play_anim(["Walk", "Run"], true)
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
+		_play_anim(["Idle"], true)
 		if attack_cooldown <= 0.0:
 			attack_cooldown = 0.9
 			if player.has_method("take_damage"):
@@ -76,18 +99,19 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	if flash_time > 0.0:
-		flash_time -= delta
-		if flash_time <= 0.0:
-			body_mat.albedo_color = Color(0.38, 0.27, 0.2)
-
 
 func take_damage(amount: int) -> void:
+	if dead:
+		return
 	health -= amount
-	flash_time = 0.12
-	if body_mat:
-		body_mat.albedo_color = Color(1.0, 0.35, 0.25)
 	if health <= 0:
+		dead = true
+		velocity = Vector3.ZERO
+		set_deferred("collision_layer", 0)
+		set_deferred("collision_mask", 0)
+		current_anim = ""
+		_play_anim(["Death"], false)
 		if is_instance_valid(player) and player.main and player.main.has_method("on_enemy_killed"):
 			player.main.on_enemy_killed()
-		queue_free()
+		set_physics_process(false)
+		get_tree().create_timer(1.2).timeout.connect(queue_free)

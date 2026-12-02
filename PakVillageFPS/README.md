@@ -5,9 +5,11 @@ Built 100% in code with **Godot 4** — no Unity, no accounts, no license, no ad
 
 ## Status
 
-Prototype stage. The village, soldier and weapon are **placeholder shapes**.
-They will be replaced with the realistic assets you provide. All gameplay code
-is already written and tested by CI.
+Prototype stage. The game now uses CC0 placeholder assets from the shared
+Google Drive packs: an animated soldier, a rifle, trees, bushes and grass.
+The village is still a code-built blockout. These placeholders are low-poly,
+**not realistic**, and will be replaced with your realistic Pakistani soldier,
+weapon, building and environment assets as you provide them.
 
 ## Controls
 

@@ -2,6 +2,8 @@ extends CharacterBody3D
 # Player.gd — first-person controller: keyboard/mouse on desktop,
 # twin-stick touch (left move / right look / buttons) on phones.
 
+const RIFLE_MESH = preload("res://assets/weapons/AssaultRifle_1.obj")
+
 var hud
 var main
 
@@ -53,17 +55,13 @@ func _ready() -> void:
 	muzzle.position = Vector3(0.28, -0.22, -0.7)
 	camera.add_child(muzzle)
 
-	# Simple first-person "hands + weapon" placeholder (replaced by your asset).
+# First-person rifle (CC0 Quaternius model, used as a placeholder until
+# your realistic weapon asset is supplied).
 	var gun := MeshInstance3D.new()
-	var gun_mesh := BoxMesh.new()
-	gun_mesh.size = Vector3(0.09, 0.13, 0.55)
-	gun.mesh = gun_mesh
-	var gun_mat := StandardMaterial3D.new()
-	gun_mat.albedo_color = Color(0.12, 0.12, 0.13)
-	gun_mat.metallic = 0.7
-	gun_mat.roughness = 0.35
-	gun.material_override = gun_mat
-	gun.position = Vector3(0.28, -0.24, -0.55)
+	gun.mesh = RIFLE_MESH
+	gun.scale = Vector3.ONE * 0.18
+	gun.rotation.y = PI * 0.5
+	gun.position = Vector3(0.28, -0.24, -0.35)
 	camera.add_child(gun)
 
 	if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":

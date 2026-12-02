@@ -19,32 +19,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check Main.gd
-        continue-on-error: true
-        run: cd PakVillageFPS && godot --headless --path . --check-only --script res://scripts/Main.gd > check-main.log 2>&1; echo "exit=$?"; cat check-main.log
-
-      - name: Check Player.gd
-        continue-on-error: true
-        run: cd PakVillageFPS && godot --headless --path . --check-only --script res://scripts/Player.gd > check-player.log 2>&1; echo "exit=$?"; cat check-player.log
-
-      - name: Check Enemy.gd
-        continue-on-error: true
-        run: cd PakVillageFPS && godot --headless --path . --check-only --script res://scripts/Enemy.gd > check-enemy.log 2>&1; echo "exit=$?"; cat check-enemy.log
-
-      - name: Check HUD.gd
-        continue-on-error: true
-        run: cd PakVillageFPS && godot --headless --path . --check-only --script res://scripts/HUD.gd > check-hud.log 2>&1; echo "exit=$?"; cat check-hud.log
-
-      - name: Import project + evaluate all checks
+      - name: Import project
         run: |
           cd PakVillageFPS
           godot --headless --path . --editor --quit > import.log 2>&1 || true
-          for f in check-main.log check-player.log check-enemy.log check-hud.log import.log; do
-            echo "############ $f ($(wc -c < $f) bytes) ############"
-            cat "$f"
-          done > all.log
-          echo "=== import tail ==="
-          tail -c 1200 import.log
+          tail -c 2000 import.log
+
+      - name: Validate scripts and imports
+        run: |
+          cd PakVillageFPS
+          for s in Main Player Enemy HUD; do
+            godot --headless --path . --check-only --script "res://scripts/$s.gd" > "check-$s.log" 2>&1 || true
+            echo "$s check exit=$?"
+          done
+          cat import.log check-Main.log check-Player.log check-Enemy.log check-HUD.log > all.log
           if grep -qiE "SCRIPT ERROR|Parse Error|Failed to load script|Failed loading resource|Failed to compile" all.log; then
             head -c 14000 all.log | fold -w 2800 | while IFS= read -r chunk; do
               ESC=$(printf '%s' "$chunk" | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
