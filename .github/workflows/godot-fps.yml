@@ -22,10 +22,17 @@ jobs:
       - name: Import project (validates all GDScript)
         run: |
           cd PakVillageFPS
-          for f in scripts/Main.gd scripts/Player.gd scripts/Enemy.gd scripts/HUD.gd; do
-            echo "######## CHECK $f ########"
-            godot --headless --path . --check-only --script "res://$f" 2>&1 || true
-          done | tee check.log
+          set +e
+          {
+            for f in scripts/Main.gd scripts/Player.gd scripts/Enemy.gd scripts/HUD.gd; do
+              echo "######## CHECK $f ########"
+              godot --headless --path . --check-only --script "res://$f" 2>&1
+              echo "######## DONE $f (exit $?) ########"
+            done
+            echo "######## ALL CHECKS FINISHED ########"
+          } > check.log 2>&1
+          set -e
+          cat check.log
           godot --headless --path . --editor --quit > import.log 2>&1 || true
           echo "=== import tail ==="
           tail -c 1500 import.log
