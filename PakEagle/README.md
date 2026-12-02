@@ -60,6 +60,6 @@ see on screen.
 ## Roadmap
 
 - Realistic PBR weapon/soldier/building packs from the user's Drive
-- Pakistani flag/eagle icon (in progress), muzzle-flash sprite, hit markers
+- Muzzle-flash sprite, hit markers
 - Sound effects (real gunshots), background ambience (azaan, street sounds)
 - More maps: old city (Lahore), mountain pass, check-post, market
