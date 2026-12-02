@@ -79,6 +79,7 @@ jobs:
 
       - name: Debug config paths
         run: |
+          set +e
           {
             echo "HOME=$HOME"
             echo "XDG_CONFIG_HOME=$XDG_CONFIG_HOME"
