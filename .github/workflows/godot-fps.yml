@@ -77,6 +77,23 @@ jobs:
           fi
           ls -la /root/.local/share/godot/export_templates/4.3.stable/ 2>&1 | head -6
 
+      - name: Debug config paths
+        run: |
+          {
+            echo "HOME=$HOME"
+            echo "XDG_CONFIG_HOME=$XDG_CONFIG_HOME"
+            echo "which java: $(which java)"
+            for d in /github/home/.config/godot /root/.config/godot; do
+              echo "== $d =="
+              ls -la "$d" 2>&1
+              cat "$d/editor_settings-4.tres" 2>&1
+            done
+          } > cfg.log 2>&1
+          fold -w 2500 cfg.log | while IFS= read -r chunk; do
+            ESC=$(printf '%s' "$chunk" | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::notice::CFG: $ESC"
+          done
+
       - name: Export Android APK
         run: |
           cd PakVillageFPS
