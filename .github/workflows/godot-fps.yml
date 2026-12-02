@@ -60,15 +60,22 @@ jobs:
             -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android,O=Android,C=US" > keytool.log 2>&1
           echo "keytool exit=$?"
-          mkdir -p /github/home/.config/godot
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' > /github/home/.config/godot/editor_settings-4.tres
+          JAVA_BIN=$(readlink -f "$(which java)" 2>/dev/null)
+          JAVA_DIR=$(dirname "$(dirname "$JAVA_BIN")")
+          if [ ! -d "$JAVA_DIR" ]; then
+            JAVA_DIR=$(find /usr/lib/jvm /opt -maxdepth 3 -name java -type f 2>/dev/null | head -1)
+            JAVA_DIR=$(dirname "$(dirname "$JAVA_DIR")")
+          fi
+          echo "java sdk: $JAVA_DIR"
+          mkdir -p /root/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_DIR" > /root/.config/godot/editor_settings-4.tres
           TPL=$(find / -path "*export_templates/4.3.stable" -type d 2>/dev/null | head -1)
           echo "templates dir: $TPL"
-          if [ -n "$TPL" ]; then
-            mkdir -p /github/home/.local/share/godot/export_templates/4.3.stable
-            cp -r "$TPL"/* /github/home/.local/share/godot/export_templates/4.3.stable/
+          if [ -n "$TPL" ] && [ "$TPL" != "/root/.local/share/godot/export_templates/4.3.stable" ]; then
+            mkdir -p /root/.local/share/godot/export_templates/4.3.stable
+            cp -r "$TPL"/* /root/.local/share/godot/export_templates/4.3.stable/
           fi
-          ls -la /github/home/.local/share/godot/export_templates/4.3.stable/ 2>&1 | head -8
+          ls -la /root/.local/share/godot/export_templates/4.3.stable/ 2>&1 | head -6
 
       - name: Export Android APK
         run: |
