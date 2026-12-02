@@ -17,7 +17,10 @@ jobs:
       - name: Build APK (Unity 2022.3 · IL2CPP · ARM64)
         uses: game-ci/unity-builder@v4
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          # Unity Personal (free) activation — email + password of the Unity account.
+          # (Unity no longer supports manual .alf/.ulf activation for Personal licenses.)
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: Android
           unityVersion: auto
