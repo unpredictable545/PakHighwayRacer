@@ -1,0 +1,53 @@
+name: Test credential activation (diagnostic)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-activate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Try Unity Personal activation with email/password
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set +e
+          IMG=unityci/editor:ubuntu-2022.3.22f1-base-3
+          docker pull "$IMG" > pull.log 2>&1 || { echo "::error::docker pull failed"; exit 1; }
+
+          docker run --rm -v "$PWD:/work" -w /work \
+            -e UNITY_EMAIL -e UNITY_PASSWORD "$IMG" bash -c '
+              unity-editor -batchmode -nographics \
+                -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" \
+                -logFile /work/unity-login.log -quit
+              echo "UNITY_EXIT=$?"
+              echo "=== ULF SEARCH ==="
+              find / -name "*.ulf" 2>/dev/null
+              for f in $(find / -name "*.ulf" 2>/dev/null); do cp "$f" /work/ ; done
+              echo "=== ULF IN WORK ==="
+              ls -la /work/*.ulf 2>/dev/null
+              echo "=== UNITY LOG TAIL ==="
+              tail -c 2500 /work/unity-login.log 2>/dev/null
+            ' > run.log 2>&1
+          RUN=$?
+          echo "docker exit: $RUN"
+
+          MSG=$(tail -c 3200 run.log | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::notice::$MSG"
+
+          if ls "$PWD"/*.ulf >/dev/null 2>&1; then
+            echo "ULF_FOUND=yes"
+            B64=$(base64 -w0 "$PWD"/*.ulf)
+            echo "ULF_B64_LEN=${#B64}"
+            # chunk into 3000-char annotations
+            i=0; n=0
+            while [ $n -lt ${#B64} ]; do
+              CHUNK=${B64:$n:3000}
+              echo "::notice::ULF_CHUNK_${i}_START${CHUNK}END"
+              i=$((i+1)); n=$((n+3000))
+            done
+          else
+            echo "ULF_FOUND=no"
+          fi
