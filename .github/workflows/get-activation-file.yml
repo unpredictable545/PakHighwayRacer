@@ -17,13 +17,42 @@ jobs:
     steps:
       - name: Generate .alf (no license required)
         run: |
-          docker run --rm -v "$PWD:/work" -w /work \
-            unityci/editor:ubuntu-2022.3.22f1-base-3 \
+          set +e
+          IMG=unityci/editor:ubuntu-2022.3.22f1-base-3
+
+          echo "=== pulling $IMG ==="
+          docker pull "$IMG" > pull.log 2>&1
+          PULL=$?
+          echo "pull exit: $PULL"
+          if [ $PULL -ne 0 ]; then
+            MSG=$(tail -c 1200 pull.log | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error::docker pull failed (exit $PULL): $MSG"
+            exit 1
+          fi
+
+          echo "=== running unity-editor -createManualActivationFile ==="
+          docker run --rm -v "$PWD:/work" -w /work "$IMG" \
             unity-editor -batchmode -nographics \
-              -createManualActivationFile -logfile /dev/stdout -quit || true
-          echo "--- looking for .alf ---"
-          find /work -name "*.alf" -o -name "Unity*.alf" 2>/dev/null
-          find / -maxdepth 3 -name "*.alf" 2>/dev/null | head -20
+            -createManualActivationFile -logfile /dev/stdout -quit > run.log 2>&1
+          RUN=$?
+          echo "unity exit: $RUN"
+
+          echo "=== workspace after run ==="
+          ls -la "$PWD"
+          ALF=$(find "$PWD" -maxdepth 3 -name "*.alf" 2>/dev/null | head -1)
+
+          if [ -z "$ALF" ]; then
+            MSG=$(tail -c 1800 run.log | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error::No .alf produced (unity exit $RUN): $MSG"
+            exit 1
+          fi
+
+          echo "Found activation file: $ALF"
+          cp "$ALF" "$PWD/" 2>/dev/null
+          ls -la "$PWD"/*.alf
+          # Also expose content as an annotation (base64) as a backup channel
+          B64=$(base64 -w0 "$ALF" 2>/dev/null || base64 "$ALF")
+          echo "::notice::ALF_BASE64_START${B64}ALF_BASE64_END"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
