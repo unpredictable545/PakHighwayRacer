@@ -9,6 +9,7 @@ var health := 100
 var speed := 1.9
 var attack_cooldown := 0.0
 var dead := false
+var knockback := Vector3.ZERO
 var anim = null
 var current_anim := ""
 
@@ -91,6 +92,10 @@ func _physics_process(delta: float) -> void:
 			if player.has_method("take_damage"):
 				player.take_damage(7)
 
+	velocity.x += knockback.x
+	velocity.z += knockback.z
+	knockback = knockback.move_toward(Vector3.ZERO, 7.0 * delta)
+
 	if is_on_floor():
 		if velocity.y < 0.0:
 			velocity.y = 0.0
@@ -100,10 +105,12 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
-func take_damage(amount: int) -> void:
+func take_damage(amount: int, from_dir: Vector3 = Vector3.ZERO) -> void:
 	if dead:
 		return
 	health -= amount
+	if from_dir.length() > 0.01:
+		knockback = from_dir.normalized() * 3.6
 	if health <= 0:
 		dead = true
 		velocity = Vector3.ZERO

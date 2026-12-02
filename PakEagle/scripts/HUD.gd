@@ -20,6 +20,7 @@ const FIRE_RADIUS := 68.0
 const RELOAD_RADIUS := 48.0
 
 var canvas: Control
+var title_label: Label
 var health_label: Label
 var ammo_label: Label
 var kills_label: Label
@@ -37,6 +38,10 @@ func _ready() -> void:
 	add_child(canvas)
 	canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	canvas.draw.connect(_on_draw)
+
+	title_label = _make_label(17, Color(0.98, 0.82, 0.3))
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.text = "P A K   E A G L E"
 
 	health_label = _make_label(22, Color(1, 1, 1))
 	ammo_label = _make_label(22, Color(1, 0.95, 0.75))
@@ -140,6 +145,9 @@ func _process(delta: float) -> void:
 		if player.main and "kills" in player.main:
 			k = player.main.kills
 		kills_label.text = "Hostiles down: %d" % k
+
+	title_label.size = Vector2(360, 26)
+	title_label.position = Vector2(s.x * 0.5 - 180.0, 14)
 
 	health_label.position = Vector2(18, 14)
 	ammo_label.position = Vector2(18, 44)

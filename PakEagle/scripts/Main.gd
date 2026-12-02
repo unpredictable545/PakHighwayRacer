@@ -1,5 +1,5 @@
 extends Node3D
-# Main.gd — builds the whole prototype in code: village blockout, lighting,
+# Main.gd — Pak Eagle: builds the whole game in code: village, lighting,
 # player, enemies, HUD. No editor scene work needed.
 
 const PLAYER_SCRIPT = preload("res://scripts/Player.gd")
@@ -8,6 +8,9 @@ const HUD_SCRIPT = preload("res://scripts/HUD.gd")
 const MAPLE_TREE = preload("res://assets/nature/MapleTree_1.gltf")
 const BUSH_SMALL = preload("res://assets/nature/Bush_Small.gltf")
 const GRASS_SMALL = preload("res://assets/nature/Grass_Small.gltf")
+const DEAD_TREE = preload("res://assets/nature/DeadTree_1.gltf")
+const STREET_TEX = preload("res://assets/textures/street.jpg")
+const PLASTER_TEX = preload("res://assets/textures/plaster.jpg")
 
 var player
 var hud
@@ -24,6 +27,7 @@ var spawn_points := [
 
 
 func _ready() -> void:
+	Engine.max_fps = 60
 	rng.randomize()
 	_setup_input_map()
 	_build_lights()
@@ -78,8 +82,10 @@ func _build_lights() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_color = Color(1.0, 0.93, 0.82)
-	sun.light_energy = 1.15
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 70.0
+	sun.shadow_normal_bias = 1.5
 	add_child(sun)
 
 	var env := Environment.new()
@@ -92,12 +98,13 @@ func _build_lights() -> void:
 	sky_mat.ground_horizon_color = Color(0.83, 0.76, 0.62)
 	sky.sky_material = sky_mat
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.66, 0.64, 0.59)
+	env.ambient_light_energy = 0.7
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.78, 0.72, 0.6)
-	env.fog_density = 0.008
+	env.fog_density = 0.006
 	env.fog_sky_affect = 0.4
 
 	var we := WorldEnvironment.new()
@@ -107,7 +114,7 @@ func _build_lights() -> void:
 
 func _build_village() -> void:
 	# Ground — packed earth street.
-	_add_box(Vector3(0, -0.5, -12), Vector3(70, 1, 80), Color(0.5, 0.4, 0.28), true)
+	_add_box(Vector3(0, -0.5, -12), Vector3(70, 1, 80), Color(0.95, 0.93, 0.9), true, STREET_TEX, Vector3(16, 16, 1))
 
 	# Mud / plaster houses lining the street (placeholder blockout).
 	var plaster := [
@@ -128,14 +135,18 @@ func _build_village() -> void:
 
 	# A few low walls and crates for cover.
 	_add_box(Vector3(-3, 0.6, -6), Vector3(2.4, 1.2, 1.0), Color(0.6, 0.5, 0.36), true)
-	_add_box(Vector3(3.5, 0.5, -18), Vector3(1.6, 1.0, 1.6), Color(0.45, 0.34, 0.22), true)
+	_add_crate(Vector3(3.5, 0.5, -18), Vector3(1.6, 1.0, 1.6), Color(0.45, 0.34, 0.22))
 	_add_box(Vector3(-2.5, 0.75, -30), Vector3(3.0, 1.5, 1.0), Color(0.6, 0.5, 0.36), true)
-	_add_box(Vector3(2.8, 0.5, -38), Vector3(1.4, 1.0, 1.4), Color(0.45, 0.34, 0.22), true)
+	_add_crate(Vector3(2.8, 0.5, -38), Vector3(1.4, 1.0, 1.4), Color(0.45, 0.34, 0.22))
 
 	_build_nature()
 
 
 func _build_nature() -> void:
+	# Arid dead trees — scrub at the village edge (CC0, from the shared packs).
+	for pos in [Vector3(-9.5, 0.0, -34.0), Vector3(9.0, 0.0, -20.0), Vector3(-10.5, 0.0, -10.0), Vector3(10.0, 0.0, -41.0)]:
+		_add_nature(DEAD_TREE, pos, rng.randf_range(0.9, 1.25))
+
 	# CC0 trees / bushes / grass — temporary vegetation until realistic assets.
 	for i in range(6):
 		var z := 2.0 - float(i) * 8.0
@@ -162,7 +173,7 @@ func _add_nature(scene, pos: Vector3, scale_value: float) -> void:
 
 
 func _add_house(pos: Vector3, size: Vector3, color: Color) -> void:
-	_add_box(Vector3(pos.x, size.y * 0.5, pos.z), size, color, true)
+	_add_box(Vector3(pos.x, size.y * 0.5, pos.z), size, color, true, PLASTER_TEX, Vector3(2.0, 1.4, 1))
 	# Flat roof ledge.
 	_add_box(Vector3(pos.x, size.y + 0.12, pos.z), Vector3(size.x + 0.4, 0.24, size.z + 0.4), color.darkened(0.25), false)
 	# Door (dark inset) facing the street.
@@ -172,7 +183,7 @@ func _add_house(pos: Vector3, size: Vector3, color: Color) -> void:
 	_add_box(Vector3(pos.x, 1.05, door_z), Vector3(1.1, 2.1, 0.08), Color(0.16, 0.11, 0.08), false)
 
 
-func _add_box(pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
+func _add_box(pos: Vector3, size: Vector3, color: Color, solid: bool, texture: Texture2D = null, uv_scale: Vector3 = Vector3.ONE) -> void:
 	var mesh_inst := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
@@ -180,6 +191,9 @@ func _add_box(pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = 1.0
+	if texture != null:
+		mat.albedo_texture = texture
+		mat.uv1_scale = uv_scale
 	mesh_inst.material_override = mat
 	mesh_inst.position = pos
 	add_child(mesh_inst)
@@ -193,6 +207,30 @@ func _add_box(pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
 		body.position = pos
 		body.add_child(col)
 		add_child(body)
+
+
+func _add_crate(pos: Vector3, size: Vector3, color: Color) -> void:
+	# Shootable / pushable debris — real physics body.
+	var body := RigidBody3D.new()
+	body.mass = 26.0
+	body.linear_damp = 0.7
+	body.angular_damp = 1.1
+	body.position = pos
+	var mesh_inst := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh_inst.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.85
+	mesh_inst.material_override = mat
+	body.add_child(mesh_inst)
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+	add_child(body)
 
 
 func _spawn_enemy(pos: Vector3) -> void:

@@ -1,10 +1,10 @@
-name: Build FPS APK (Godot)
+name: Build Pak Eagle APK (Godot)
 
 on:
   push:
     branches: [main, master, arena/0771529c-pakhighwayracer]
     paths:
-      - 'PakVillageFPS/**'
+      - 'PakEagle/**'
       - '.github/workflows/godot-fps.yml'
   workflow_dispatch:
 
@@ -21,13 +21,27 @@ jobs:
 
       - name: Import project
         run: |
-          cd PakVillageFPS
+          cd PakEagle
           godot --headless --path . --editor --quit > import.log 2>&1 || true
           tail -c 2000 import.log
 
+      - name: Smoke-run scene (headless)
+        run: |
+          cd PakEagle
+          godot --headless --path . --quit-after 45 > smoke.log 2>&1 || true
+          tail -c 1500 smoke.log
+          if grep -qiE "SCRIPT ERROR|Parse Error|Failed loading resource|Failed to load|Failed to compile|Failed instantiating|Invalid set index|Nonexistent" smoke.log; then
+            echo "::error::Scene smoke-run failed"
+            tail -c 6000 smoke.log | tr -cd '[:print:]\n\t' | fold -w 2500 | while IFS= read -r chunk; do
+              ESC=$(printf '%s' "$chunk" | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+              echo "::error::SMOKE: $ESC"
+            done
+            exit 1
+          fi
+
       - name: Validate scripts and imports
         run: |
-          cd PakVillageFPS
+          cd PakEagle
           for s in Main Player Enemy HUD; do
             godot --headless --path . --check-only --script "res://scripts/$s.gd" > "check-$s.log" 2>&1 || true
             echo "$s check exit=$?"
@@ -71,15 +85,15 @@ jobs:
 
       - name: Export Android APK
         run: |
-          cd PakVillageFPS
+          cd PakEagle
           mkdir -p build
           set +e
-          godot --headless --path . --export-debug "Android" build/PakVillageFPS.apk > export.log 2>&1
+          godot --headless --path . --export-debug "Android" build/PakEagle.apk > export.log 2>&1
           STATUS=$?
           set -e
           echo "export exit: $STATUS"
           tail -c 2500 export.log
-          if [ $STATUS -ne 0 ] || [ ! -f build/PakVillageFPS.apk ]; then
+          if [ $STATUS -ne 0 ] || [ ! -f build/PakEagle.apk ]; then
             echo "::error::APK export failed with status $STATUS"
             tail -c 14000 export.log | tr -cd '[:print:]\n\t' | fold -w 2500 | while IFS= read -r chunk; do
               ESC=$(printf '%s' "$chunk" | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
@@ -92,7 +106,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PakVillageFPS-apk
-          path: PakVillageFPS/build/*.apk
+          name: PakEagle-apk
+          path: PakEagle/build/*.apk
           if-no-files-found: error
           retention-days: 30

@@ -24,7 +24,10 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9
 var look_pitch := 0.0
 var fire_cooldown := 0.0
 var muzzle_energy := 0.0
+var recoil := 0.0
 var dead := false
+var gun_ref: MeshInstance3D
+const BASE_GUN_POS := Vector3(0.28, -0.24, -0.35)
 
 
 func _ready() -> void:
@@ -53,6 +56,7 @@ func _ready() -> void:
 	muzzle.light_energy = 0.0
 	muzzle.omni_range = 7.0
 	muzzle.position = Vector3(0.28, -0.22, -0.7)
+	muzzle.visible = false
 	camera.add_child(muzzle)
 
 # First-person rifle (CC0 Quaternius model, used as a placeholder until
@@ -61,8 +65,9 @@ func _ready() -> void:
 	gun.mesh = RIFLE_MESH
 	gun.scale = Vector3.ONE * 0.18
 	gun.rotation.y = PI * 0.5
-	gun.position = Vector3(0.28, -0.24, -0.35)
+	gun.position = BASE_GUN_POS
 	camera.add_child(gun)
+	gun_ref = gun
 
 	if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -83,8 +88,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func _apply_look(amount: Vector2) -> void:
 	rotation.y -= amount.x
 	look_pitch = clamp(look_pitch - amount.y, -1.35, 1.35)
-	if camera:
-		camera.rotation.x = look_pitch
 
 
 func _physics_process(delta: float) -> void:
@@ -92,9 +95,16 @@ func _physics_process(delta: float) -> void:
 		return
 
 	fire_cooldown = max(0.0, fire_cooldown - delta)
-	muzzle_energy = max(0.0, muzzle_energy - delta * 30.0)
+	muzzle_energy = max(0.0, muzzle_energy - delta * 26.0)
 	if muzzle:
 		muzzle.light_energy = muzzle_energy
+		muzzle.visible = muzzle_energy > 0.05
+	recoil = max(0.0, recoil - delta * 3.1)
+	if camera:
+		camera.rotation.x = look_pitch + recoil * 0.05
+	if gun_ref:
+		gun_ref.position = BASE_GUN_POS + Vector3(0.0, recoil * 0.055, recoil * 0.11)
+		gun_ref.rotation.x = -recoil * 0.22
 
 	# Touch look.
 	if hud and hud.look_delta.length_squared() > 0.0:
@@ -139,7 +149,9 @@ func _shoot() -> void:
 		return
 	ammo -= 1
 	fire_cooldown = 0.13
-	muzzle_energy = 3.2
+	muzzle_energy = 3.4
+	recoil = min(1.0, recoil + 0.85)
+	_spawn_casing()
 	if gun_sound:
 		gun_sound.play()
 
@@ -150,8 +162,13 @@ func _shoot() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit and hit.has("collider"):
 		var body = hit["collider"]
+		var from_dir: Vector3 = dir
+		if body is RigidBody3D:
+			body.apply_central_impulse(from_dir * 14.0)
 		if body and body.has_method("take_damage"):
-			body.take_damage(34)
+			body.take_damage(34, from_dir)
+		if hit.has("position") and hit.has("normal"):
+			_spawn_chips(hit["position"], hit["normal"])
 
 	if ammo == 0 and reserve > 0:
 		_reload()
@@ -214,3 +231,62 @@ func _make_gunshot() -> AudioStreamWAV:
 		data[i * 2 + 1] = (v >> 8) & 0xFF
 	wav.data = data
 	return wav
+
+func _spawn_casing() -> void:
+	var casing := RigidBody3D.new()
+	casing.mass = 0.02
+	var box := BoxMesh.new()
+	box.size = Vector3(0.028, 0.013, 0.013)
+	var mesh_inst := MeshInstance3D.new()
+	mesh_inst.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.75, 0.6, 0.25)
+	mat.metallic = 0.85
+	mat.roughness = 0.35
+	mesh_inst.material_override = mat
+	casing.add_child(mesh_inst)
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box.size
+	col.shape = shape
+	casing.add_child(col)
+	var world := get_tree().current_scene
+	if main:
+		world = main
+	world.add_child(casing)
+	if camera:
+		var bp := camera.global_transform.basis
+		casing.global_position = camera.global_position + bp * Vector3(0.24, -0.14, -0.32)
+		casing.linear_velocity = bp * Vector3(1.9, 2.3, -0.6)
+		casing.angular_velocity = Vector3(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0), randf_range(-9.0, 9.0))
+	get_tree().create_timer(1.6).timeout.connect(casing.queue_free)
+
+
+func _spawn_chips(pos: Vector3, normal: Vector3) -> void:
+	var base := [Color(0.62, 0.55, 0.42), Color(0.5, 0.44, 0.33), Color(0.4, 0.36, 0.3)]
+	for i in range(2):
+		var chip := RigidBody3D.new()
+		chip.mass = 0.06
+		var box := BoxMesh.new()
+		var sz := randf_range(0.035, 0.06)
+		box.size = Vector3(sz, sz, sz)
+		var mesh_inst := MeshInstance3D.new()
+		mesh_inst.mesh = box
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = base[randi() % base.size()]
+		mat.roughness = 1.0
+		mesh_inst.material_override = mat
+		chip.add_child(mesh_inst)
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = box.size
+		col.shape = shape
+		chip.add_child(col)
+		var world := get_tree().current_scene
+		if main:
+			world = main
+		world.add_child(chip)
+		chip.global_position = pos + normal * 0.05
+		chip.linear_velocity = normal * randf_range(1.2, 2.6) + Vector3(randf_range(-1.4, 1.4), randf_range(0.5, 2.2), randf_range(-1.4, 1.4))
+		chip.angular_velocity = Vector3(randf_range(-8.0, 8.0), randf_range(-8.0, 8.0), randf_range(-8.0, 8.0))
+		get_tree().create_timer(1.4).timeout.connect(chip.queue_free)
