@@ -53,6 +53,23 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare Android export (keystore + templates)
+        run: |
+          set +e
+          keytool -genkeypair -keystore /tmp/debug.keystore -alias androiddebugkey \
+            -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android,O=Android,C=US" > keytool.log 2>&1
+          echo "keytool exit=$?"
+          mkdir -p /github/home/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' > /github/home/.config/godot/editor_settings-4.tres
+          TPL=$(find / -path "*export_templates/4.3.stable" -type d 2>/dev/null | head -1)
+          echo "templates dir: $TPL"
+          if [ -n "$TPL" ]; then
+            mkdir -p /github/home/.local/share/godot/export_templates/4.3.stable
+            cp -r "$TPL"/* /github/home/.local/share/godot/export_templates/4.3.stable/
+          fi
+          ls -la /github/home/.local/share/godot/export_templates/4.3.stable/ 2>&1 | head -8
+
       - name: Export Android APK
         run: |
           cd PakVillageFPS
