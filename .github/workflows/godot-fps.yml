@@ -1,0 +1,110 @@
+name: Build FPS APK (Godot)
+
+on:
+  push:
+    branches: [main, master, arena/0771529c-pakhighwayracer]
+    paths:
+      - 'PakVillageFPS/**'
+      - '.github/workflows/godot-fps.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Validate + export Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Main.gd
+        continue-on-error: true
+        run: cd PakVillageFPS && godot --headless --path . --check-only --script res://scripts/Main.gd > check-main.log 2>&1; echo "exit=$?"; cat check-main.log
+
+      - name: Check Player.gd
+        continue-on-error: true
+        run: cd PakVillageFPS && godot --headless --path . --check-only --script res://scripts/Player.gd > check-player.log 2>&1; echo "exit=$?"; cat check-player.log
+
+      - name: Check Enemy.gd
+        continue-on-error: true
+        run: cd PakVillageFPS && godot --headless --path . --check-only --script res://scripts/Enemy.gd > check-enemy.log 2>&1; echo "exit=$?"; cat check-enemy.log
+
+      - name: Check HUD.gd
+        continue-on-error: true
+        run: cd PakVillageFPS && godot --headless --path . --check-only --script res://scripts/HUD.gd > check-hud.log 2>&1; echo "exit=$?"; cat check-hud.log
+
+      - name: Import project + evaluate all checks
+        run: |
+          cd PakVillageFPS
+          godot --headless --path . --editor --quit > import.log 2>&1 || true
+          for f in check-main.log check-player.log check-enemy.log check-hud.log import.log; do
+            echo "############ $f ($(wc -c < $f) bytes) ############"
+            cat "$f"
+          done > all.log
+          echo "=== import tail ==="
+          tail -c 1200 import.log
+          if grep -qiE "SCRIPT ERROR|Parse Error|Failed to load script|Failed loading resource|Failed to compile" all.log; then
+            head -c 14000 all.log | fold -w 2800 | while IFS= read -r chunk; do
+              ESC=$(printf '%s' "$chunk" | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+              echo "::error::$ESC"
+            done
+            exit 1
+          fi
+
+      - name: Prepare Android export (keystore + templates)
+        run: |
+          set +e
+          keytool -genkeypair -keystore /tmp/debug.keystore -alias androiddebugkey \
+            -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android,O=Android,C=US" > keytool.log 2>&1
+          echo "keytool exit=$?"
+          JAVA_BIN=$(readlink -f "$(which java)" 2>/dev/null)
+          JAVA_DIR=$(dirname "$(dirname "$JAVA_BIN")")
+          if [ ! -d "$JAVA_DIR" ]; then
+            JAVA_DIR=$(find /usr/lib/jvm /opt -maxdepth 3 -name java -type f 2>/dev/null | head -1)
+            JAVA_DIR=$(dirname "$(dirname "$JAVA_DIR")")
+          fi
+          echo "java sdk: $JAVA_DIR"
+          for CFG in /github/home/.config/godot /root/.config/godot; do
+            mkdir -p "$CFG"
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_DIR" > "$CFG/editor_settings-4.3.tres"
+            cp "$CFG/editor_settings-4.3.tres" "$CFG/editor_settings-4.tres"
+          done
+          DBG=$(find / -name "android_debug.apk" 2>/dev/null | head -1)
+          echo "android_debug.apk at: $DBG"
+          if [ -n "$DBG" ]; then
+            TPLDIR=$(dirname "$DBG")
+            mkdir -p /github/home/.local/share/godot/export_templates/4.3.stable
+            cp -r "$TPLDIR"/* /github/home/.local/share/godot/export_templates/4.3.stable/
+          fi
+          ls -la /github/home/.local/share/godot/export_templates/4.3.stable/ 2>&1 | head -6
+
+      - name: Export Android APK
+        run: |
+          cd PakVillageFPS
+          mkdir -p build
+          set +e
+          godot --headless --path . --export-debug "Android" build/PakVillageFPS.apk > export.log 2>&1
+          STATUS=$?
+          set -e
+          echo "export exit: $STATUS"
+          tail -c 2500 export.log
+          if [ $STATUS -ne 0 ] || [ ! -f build/PakVillageFPS.apk ]; then
+            echo "::error::APK export failed with status $STATUS"
+            tail -c 14000 export.log | tr -cd '[:print:]\n\t' | fold -w 2500 | while IFS= read -r chunk; do
+              ESC=$(printf '%s' "$chunk" | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+              echo "::error::EXPORT: $ESC"
+            done
+            exit 1
+          fi
+          ls -la build
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PakVillageFPS-apk
+          path: PakVillageFPS/build/*.apk
+          if-no-files-found: error
+          retention-days: 30
