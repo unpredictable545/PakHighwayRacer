@@ -80,41 +80,6 @@ jobs:
             cp -r "$TPLDIR"/* /github/home/.local/share/godot/export_templates/4.3.stable/
           fi
           ls -la /github/home/.local/share/godot/export_templates/4.3.stable/ 2>&1 | head -6
-          {
-            echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-            echo "build-tools:"; ls -la "${ANDROID_HOME:-/opt/android-sdk}/build-tools" 2>&1
-            echo "platforms:"; ls -la "${ANDROID_HOME:-/opt/android-sdk}/platforms" 2>&1
-            SDKM=$(find / -name sdkmanager -type f 2>/dev/null | head -1)
-            echo "sdkmanager=$SDKM"
-            if [ -n "$SDKM" ]; then
-              yes | "$SDKM" --licenses > /dev/null 2>&1
-              "$SDKM" "platforms;android-34" "build-tools;34.0.0" > sdkm.log 2>&1
-              echo "sdkmanager exit=$?"
-              tail -c 1500 sdkm.log
-            fi
-          } > prepinfo.log 2>&1
-          fold -w 2500 prepinfo.log | while IFS= read -r chunk; do
-            ESC=$(printf '%s' "$chunk" | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-            echo "::notice::PREP: $ESC"
-          done
-
-      - name: Debug config paths
-        run: |
-          set +e
-          {
-            echo "HOME=$HOME"
-            echo "XDG_CONFIG_HOME=$XDG_CONFIG_HOME"
-            echo "which java: $(which java)"
-            for d in /github/home/.config/godot /root/.config/godot; do
-              echo "== $d =="
-              ls -la "$d" 2>&1
-              cat "$d/editor_settings-4.tres" 2>&1
-            done
-          } > cfg.log 2>&1
-          fold -w 2500 cfg.log | while IFS= read -r chunk; do
-            ESC=$(printf '%s' "$chunk" | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-            echo "::notice::CFG: $ESC"
-          done
 
       - name: Export Android APK
         run: |
