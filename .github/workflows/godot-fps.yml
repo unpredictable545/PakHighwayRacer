@@ -1,0 +1,55 @@
+name: Build FPS APK (Godot)
+
+on:
+  push:
+    branches: [main, master, arena/0771529c-pakhighwayracer]
+    paths:
+      - 'PakVillageFPS/**'
+      - '.github/workflows/godot-fps.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Validate + export Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Import project (validates all GDScript)
+        run: |
+          cd PakVillageFPS
+          godot --headless --path . --editor --quit > import.log 2>&1
+          echo "import exit: $?"
+          tail -c 2000 import.log
+          if grep -qiE "SCRIPT ERROR|Parse Error|Failed to load script|Failed loading resource" import.log; then
+            MSG=$(grep -iE "SCRIPT ERROR|Parse Error|Failed to load script|Failed loading resource" import.log | head -20 | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error::GDScript validation failed: $MSG"
+            exit 1
+          fi
+
+      - name: Export Android APK
+        run: |
+          cd PakVillageFPS
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/PakVillageFPS.apk > export.log 2>&1
+          STATUS=$?
+          echo "export exit: $STATUS"
+          tail -c 2500 export.log
+          if [ $STATUS -ne 0 ] || [ ! -f build/PakVillageFPS.apk ]; then
+            MSG=$(tail -c 2200 export.log | sed 's/%/%25/g;s/\r/%0D/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error::APK export failed ($STATUS): $MSG"
+            exit 1
+          fi
+          ls -la build
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PakVillageFPS-apk
+          path: PakVillageFPS/build/*.apk
+          if-no-files-found: error
+          retention-days: 30
