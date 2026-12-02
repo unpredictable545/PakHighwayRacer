@@ -67,15 +67,19 @@ jobs:
             JAVA_DIR=$(dirname "$(dirname "$JAVA_DIR")")
           fi
           echo "java sdk: $JAVA_DIR"
-          mkdir -p /root/.config/godot
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_DIR" > /root/.config/godot/editor_settings-4.tres
-          TPL=$(find / -path "*export_templates/4.3.stable" -type d 2>/dev/null | head -1)
-          echo "templates dir: $TPL"
-          if [ -n "$TPL" ] && [ "$TPL" != "/root/.local/share/godot/export_templates/4.3.stable" ]; then
-            mkdir -p /root/.local/share/godot/export_templates/4.3.stable
-            cp -r "$TPL"/* /root/.local/share/godot/export_templates/4.3.stable/
+          for CFG in /github/home/.config/godot /root/.config/godot; do
+            mkdir -p "$CFG"
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_DIR" > "$CFG/editor_settings-4.3.tres"
+            cp "$CFG/editor_settings-4.3.tres" "$CFG/editor_settings-4.tres"
+          done
+          DBG=$(find / -name "android_debug.apk" 2>/dev/null | head -1)
+          echo "android_debug.apk at: $DBG"
+          if [ -n "$DBG" ]; then
+            TPLDIR=$(dirname "$DBG")
+            mkdir -p /github/home/.local/share/godot/export_templates/4.3.stable
+            cp -r "$TPLDIR"/* /github/home/.local/share/godot/export_templates/4.3.stable/
           fi
-          ls -la /root/.local/share/godot/export_templates/4.3.stable/ 2>&1 | head -6
+          ls -la /github/home/.local/share/godot/export_templates/4.3.stable/ 2>&1 | head -6
 
       - name: Debug config paths
         run: |
