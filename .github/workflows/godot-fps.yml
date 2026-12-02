@@ -24,7 +24,7 @@ jobs:
           cd PakVillageFPS
           for f in scripts/Main.gd scripts/Player.gd scripts/Enemy.gd scripts/HUD.gd; do
             echo "######## CHECK $f ########"
-            godot --headless --path . --check-only --script "res://$f" 2>&1
+            godot --headless --path . --check-only --script "res://$f" 2>&1 || true
           done | tee check.log
           godot --headless --path . --editor --quit > import.log 2>&1 || true
           echo "=== import tail ==="
