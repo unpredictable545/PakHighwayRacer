@@ -57,8 +57,10 @@ jobs:
         run: |
           cd PakVillageFPS
           mkdir -p build
+          set +e
           godot --headless --path . --export-debug "Android" build/PakVillageFPS.apk > export.log 2>&1
           STATUS=$?
+          set -e
           echo "export exit: $STATUS"
           tail -c 2500 export.log
           if [ $STATUS -ne 0 ] || [ ! -f build/PakVillageFPS.apk ]; then
