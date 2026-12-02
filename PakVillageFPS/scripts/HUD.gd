@@ -21,10 +21,10 @@ const RELOAD_RADIUS := 48.0
 
 var canvas: Control
 var health_label: Label
-ammo_label: Label
-kills_label: Label
-hint_label: Label
-death_label: Label
+var ammo_label: Label
+var kills_label: Label
+var hint_label: Label
+var death_label: Label
 var damage_flash := 0.0
 var touch_mode := false
 
@@ -97,23 +97,21 @@ func _input(event: InputEvent) -> void:
 				return
 			var s := _screen()
 			if joy_id == -1 and pos.x < s.x * 0.45 and pos.y > s.y * 0.28:
-			joy_id = event.index
-			joy_origin = pos
-			joy_pos = pos
-			return
+				joy_id = event.index
+				joy_origin = pos
+				joy_pos = pos
+				return
 			if look_id == -1:
-			look_id = event.index
+				look_id = event.index
 		else:
-			pass
-	else:
-		if event.index == joy_id:
-			joy_id = -1
-			move_vector = Vector2.ZERO
-		elif event.index == look_id:
-			look_id = -1
-		elif event.index == fire_id:
-			fire_id = -1
-			fire_held = false
+			if event.index == joy_id:
+				joy_id = -1
+				move_vector = Vector2.ZERO
+			elif event.index == look_id:
+				look_id = -1
+			elif event.index == fire_id:
+				fire_id = -1
+				fire_held = false
 
 	elif event is InputEventScreenDrag:
 		if event.index == joy_id:

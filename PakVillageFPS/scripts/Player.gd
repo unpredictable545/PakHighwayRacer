@@ -176,8 +176,8 @@ func take_damage(amount: int) -> void:
 		hud.flash_damage()
 	if health <= 0:
 		health = 0
-	dead = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		dead = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if hud and hud.has_method("show_death"):
 			hud.show_death()
 
