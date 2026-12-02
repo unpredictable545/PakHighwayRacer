@@ -1,0 +1,36 @@
+name: Get Unity activation file
+
+# One-time helper: produces Unity_v2022.3.22f1.alf
+# 1. Run this workflow (Actions tab → "Get Unity activation file" → Run workflow)
+# 2. Download the "unity-activation-file" artifact from the run
+# 3. Open https://license.unity3d.com/manual → upload the .alf → download the .ulf
+# 4. Paste the .ulf file's FULL text into repo secret UNITY_LICENSE
+#    (Settings → Secrets and variables → Actions → New repository secret)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  activation-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Generate .alf (no license required)
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work \
+            unityci/editor:ubuntu-2022.3.22f1-base-3 \
+            unity-editor -batchmode -nographics \
+              -createManualActivationFile -logfile /dev/stdout -quit || true
+          echo "--- looking for .alf ---"
+          find /work -name "*.alf" -o -name "Unity*.alf" 2>/dev/null
+          find / -maxdepth 3 -name "*.alf" 2>/dev/null | head -20
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-activation-file
+          path: |
+            *.alf
+            **/*.alf
+          if-no-files-found: error
+          retention-days: 7
